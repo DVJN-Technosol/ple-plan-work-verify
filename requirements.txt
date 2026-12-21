@@ -1,0 +1,13 @@
+# Pinned from the kit samples (known-good for linux/amd64 py3.12).
+openai==3.26.1
+websockets==15.0.1
+
+# Deliverable tooling the worker uses to produce/validate engineering outputs.
+# Lower bounds for the scaffold; pin to exact resolved versions after the first
+# clean build on the dev box (kit recommends pinning for reproducible builds).
+numpy>=2.1
+pandas>=2.2
+openpyxl>=3.1        # spreadsheets (.xlsx)
+python-docx>=1.1     # Word memos (.docx)
+ifcopenshell>=0.8    # IFC4 CAD models (clash-free MEP / site models)
+lxml>=5.2            # XML/SVG drawing inspection

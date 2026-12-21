@@ -1,0 +1,7 @@
+artifacts/
+*.key
+*.env
+__pycache__/
+.venv/
+kit/
+data/
