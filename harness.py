@@ -64,6 +64,18 @@ CONTEXT_FULL = re.compile(
     re.I,
 )
 CUT_KEEP = 1000  # characters a tool result keeps once the context is full
+
+# Proactive context control: keep only the newest LIVE_TOOL_RESULTS tool results
+# in full and stub older ones. The assistant tool_call just above each stub still
+# shows what was read/run, so the model can re-read a file or re-run a tool on
+# demand. Compaction runs in batches (COMPACT_SLACK hysteresis) so the cached
+# prompt prefix stays stable between compactions instead of busting every step.
+LIVE_TOOL_RESULTS = int(os.environ.get("LIVE_TOOL_RESULTS", "40"))
+COMPACT_SLACK = int(os.environ.get("COMPACT_SLACK", "24"))
+EVICTED_STUB = (
+    "\n[earlier output evicted to save context; re-read the file or re-run the"
+    " tool above if you need it]"
+)
 # times in a row an empty or cut-off reply gets a "continue" before the run
 # stops
 MAX_NUDGES = 3
@@ -374,6 +386,28 @@ async def shorten(session, messages):
   return True
 
 
+def prune(messages):
+  """Stubs tool results older than the newest LIVE_TOOL_RESULTS, in batches.
+
+  Keeps each stubbed message's role and tool_call_id so the tool_call/result
+  pairing stays valid; only its content shrinks. Acts only once the live backlog
+  exceeds LIVE_TOOL_RESULTS + COMPACT_SLACK, so the cached prefix is stable
+  between compactions. Returns how many results it evicted.
+  """
+  live = [
+      n
+      for n, m in enumerate(messages)
+      if m.get("role") == "tool"
+      and isinstance(m.get("content"), str)
+      and not m["content"].endswith(EVICTED_STUB)
+  ]
+  if len(live) <= LIVE_TOOL_RESULTS + COMPACT_SLACK:
+    return 0
+  for n in live[:-LIVE_TOOL_RESULTS]:
+    messages[n]["content"] = messages[n]["content"][:80] + EVICTED_STUB
+  return len(live) - LIVE_TOOL_RESULTS
+
+
 def conversation(system, session, prompt):
   """Creates the initial `[system, user]` message list for a role."""
   return [
@@ -387,6 +421,9 @@ async def agent(session, messages, tools, until, final=False):
   # head: the start of an answer cut off at the output limit
   nudges, head, waits = 0, "", iter(RETRY_WAITS)
   while True:
+    evicted = prune(messages)
+    if evicted:
+      await session.log(f"context: evicted {evicted} old tool result(s) to stubs")
     left = session.time_left()  # None when the task has no time limit
     wrap_up = left is not None and left < until
     if wrap_up and messages[-1:] != [WRAP_UP]:  # asked once, also on a retry
