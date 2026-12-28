@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+  "created": "2026-12-28T06:27:55Z",
+  "harness": {
+    "name": "ple-pvv",
+    "model_api": "google-cloud/claude-opus-5-5",
+    "tree": "6c6cf750054d780af93c4514350d8a3e02ca0b04079f5b1d4d1d6d968343a654",
+    "files": {
+      ".gitignore": "100644 932f66c2198ba3e664ea764a15553364e5be611b",
+      "LICENSE": "100644 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "NOTES-milestone1.md": "100644 83dc84c99bdaad1cc585065d603a1d676c8e4969",
+      "README.md": "100644 edc7fa1b57a8bb071f190ccf204d509ddbac9bc4",
+      "harness.py": "100644 c513b3d96b18a111b860e74126932c8df461a304",
+      "local.env.example": "100644 8d44bd98534956cd033d9f16400f6145fea2892a",
+      "requirements.txt": "100644 baf227bf54efc10dd759e1e4abeef0cd648d9cea",
+      "scripts/hf_backup.py": "100644 c4f386fd4899f4c24b68cc60a6750b0cadc8ada9",
+      "serve.py": "100644 65e660b89fee8f1a6757859a4b4abc3f05d3db78",
+      "submission.yaml": "100644 df4ba81614633a977e801f6d821cf9505f07d44e",
+      "submission.yaml.bak": "100644 df4ba81614633a977e801f6d821cf9505f07d44e",
+      "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40"
+    },
+    "commit": "8eb7fea9734ddc92898365d1d0011c4befe97b9b",
+    "dirty": true
+  },
+  "tasks": {
+    "wind-diaphragm-shear": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "ple-pvv-20261227-145850",
+      "trial": "wind-diaphragm-shear__wyG3bLj",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "6d2b81f05bda96a4a327cddf6f4a42ab6a7c2766d47261ef752da87ef52b3efc",
+      "files": {
+        "filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/output/submission.zip": "511a7dc37e1cfe1027f0d5a69548f04e83e66fa9"
+      },
+      "final_message": "27571d2a070e79810c7219794bfaa4256b96bb10",
+      "deleted": [],
+      "skipped": []
+    },
+    "lv-cable-sizing": {
+      "run": "ple-pvv-20261228-044224",
+      "trial": "lv-cable-sizing__Ynob7wn",
+      "ended": "ok",
+      "reward": 0.894915,
+      "tree": "6c6cf750054d780af93c4514350d8a3e02ca0b04079f5b1d4d1d6d968343a654",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "filesystem/electrical__lv_cable_sizing__blind/output/submission.zip": "50adbcec700d9a734e130d8cad37905860416127"
+      },
+      "final_message": "929746ef17d834fe4ef3d06e4b95b0976eeb301d",
+      "deleted": [],
+      "skipped": []
+    }
+  }
+}
