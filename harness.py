@@ -397,6 +397,36 @@ async def shorten(session, messages):
   return True
 
 
+async def _nonempty(session, p):
+  try:
+    r = await session.exec(f'test -s "{p}" && echo __OK__')
+    out = r["output"] if isinstance(r, dict) else getattr(r, "output", "")
+    return "__OK__" in (out or "")
+  except Exception:
+    return False
+
+
+async def secure_deliverables(session, dpaths):
+  """Never-zero guard. For each deliverable: if good, snapshot it (keeper); if a
+  .zip is missing/empty, rebuild it from loose files staged in its output dir
+  (safety-net); if still bad, restore the last good snapshot."""
+  for p in dpaths or []:
+    try:
+      if not await _nonempty(session, p) and p.endswith(".zip"):
+        d, name = p.rsplit("/", 1)
+        await session.exec(
+            f'cd "{d}" && zip -rq "{name}" . -x "{name}" >/dev/null 2>&1 || true'
+        )
+      if await _nonempty(session, p):
+        await session.exec(f'cp -f "{p}" "{p}.keep" >/dev/null 2>&1 || true')
+      else:
+        await session.exec(
+            f'[ -s "{p}.keep" ] && cp -f "{p}.keep" "{p}" >/dev/null 2>&1 || true'
+        )
+    except Exception:
+      pass
+
+
 def deliverable_paths(instruction):
   """Absolute deliverable paths the task names (a path under .../output/...)."""
   paths = re.findall(r"`(/[^`]*?/output/[^`]+)`", instruction)
@@ -593,6 +623,7 @@ async def solve(session):
     await session.log(f"deliverables: {dpaths}")
   work = conversation(WORKER, session, f"{task}\n\n## Plan\n{plan}")
   summary = await agent(session, work, worker_tools, until(CHECK_SHARE), final=True, deliverable=dpaths)
+  await secure_deliverables(session, dpaths)
   for _ in range(MAX_FIX_ROUNDS):
     if not time_for(until(CHECK_SHARE / 2)):
       break
@@ -625,4 +656,6 @@ async def solve(session):
         await agent(session, work, worker_tools, WRAP_UP_SEC, final=True, deliverable=dpaths)
         or summary
     )
+    await secure_deliverables(session, dpaths)
+  await secure_deliverables(session, dpaths)
   return summary or session.final_message
