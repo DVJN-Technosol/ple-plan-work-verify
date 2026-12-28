@@ -93,6 +93,11 @@ CHECK_SHARE = 0.25
 # a check or a fix round starts only with this long to work before its wrap-up
 MIN_STEP_SEC = 120
 MAX_FIX_ROUNDS = 2
+# Deliverable watchdog: a task scores 0 if its output path is empty at the end,
+# so force an early complete deliverable and keep checking it still exists.
+EARLY_DELIVER_STEPS = int(os.environ.get("EARLY_DELIVER_STEPS", "35"))
+DELIVER_CHECK_EVERY = 30
+MAX_DELIVER_NUDGES = 3
 
 # The evaluator sets OPENAI_BASE_URL and OPENAI_API_KEY for every model. The SDK
 # handles quick retries; recover() handles longer backoffs. Calls are
@@ -123,7 +128,13 @@ PLANNER = (
 
 WORKER = (
     "You are an expert engineer working a task in a Linux container with no"
-    " internet access. Your tools act inside it; bash starts in {workdir}. A"
+    " internet access. Your tools act inside it; bash starts in {workdir}."
+    " FIRST PRIORITY: within your first ~40 steps, write a COMPLETE version of"
+    " EVERY deliverable at its EXACT path with real (even if rough) values, so a"
+    " gradeable file always exists; then refine it IN PLACE. The last version on"
+    " disk is what is graded, and ending with an empty deliverable path scores"
+    " ZERO. Do NOT launch a long search or optimization while any deliverable"
+    " path is still empty. A"
     " plan follows the task; use it, and correct it where the files show it is"
     " wrong. Compute with code, never by hand. NEVER write placeholder, sample, template, dummy, TODO, or \"to be determined\" values: EVERY number and field must be a real value you actually computed or read from the task's own input files. A deliverable that contains ANY placeholder or unfilled value is a FAILURE even if its structure/format is correct. Write each deliverable at the"
     " EXACT path and in the EXACT format the task asks for, and nowhere else"
@@ -386,6 +397,32 @@ async def shorten(session, messages):
   return True
 
 
+def deliverable_paths(instruction):
+  """Absolute deliverable paths the task names (a path under .../output/...)."""
+  paths = re.findall(r"`(/[^`]*?/output/[^`]+)`", instruction)
+  if not paths:
+    paths = re.findall(r"deliverable to `([^`]+)`", instruction)
+  out = []
+  for p in paths:
+    if p not in out:
+      out.append(p)
+  return out
+
+
+async def missing_deliverables(session, paths):
+  """Returns the subset of `paths` absent or empty inside the task container."""
+  missing = []
+  for p in paths:
+    try:
+      r = await session.exec(f'test -s "{p}" && echo __OK__')
+      out = r["output"] if isinstance(r, dict) else getattr(r, "output", "")
+      if "__OK__" not in (out or ""):
+        missing.append(p)
+    except Exception:
+      pass
+  return missing
+
+
 def prune(messages):
   """Stubs tool results older than the newest LIVE_TOOL_RESULTS, in batches.
 
@@ -416,10 +453,11 @@ def conversation(system, session, prompt):
   ]
 
 
-async def agent(session, messages, tools, until, final=False):
+async def agent(session, messages, tools, until, final=False, deliverable=None):
   """Runs the tool-calling loop on `messages` until the model answers."""
   # head: the start of an answer cut off at the output limit
   nudges, head, waits = 0, "", iter(RETRY_WAITS)
+  steps_done, next_check, deliver_nudges = 0, EARLY_DELIVER_STEPS, 0
   while True:
     evicted = prune(messages)
     if evicted:
@@ -504,6 +542,24 @@ async def agent(session, messages, tools, until, final=False):
           f"\n[{int((session.time_left() - until) // 60)} minutes left for this"
           " step]"
       )
+    steps_done += 1
+    if deliverable and steps_done >= next_check and deliver_nudges < MAX_DELIVER_NUDGES:
+      next_check = steps_done + DELIVER_CHECK_EVERY
+      missing = await missing_deliverables(session, deliverable)
+      if missing:
+        deliver_nudges += 1
+        await session.log(f"deliverable watchdog: {len(missing)} path(s) empty")
+        messages.append({
+            "role": "user",
+            "content": (
+                "STOP — these deliverable path(s) are still empty: "
+                + ", ".join(missing)
+                + ". You must have a COMPLETE gradeable file at each path."
+                " Write your best complete version there NOW with real values"
+                " (no placeholders), then keep refining in place. An empty"
+                " deliverable path scores ZERO."
+            ),
+        })
 
 
 async def solve(session):
@@ -532,8 +588,11 @@ async def solve(session):
       until(1 - PLAN_SHARE),
   )
   await session.log(f"plan: {plan[:1000]}")
+  dpaths = deliverable_paths(task)
+  if dpaths:
+    await session.log(f"deliverables: {dpaths}")
   work = conversation(WORKER, session, f"{task}\n\n## Plan\n{plan}")
-  summary = await agent(session, work, worker_tools, until(CHECK_SHARE), final=True)
+  summary = await agent(session, work, worker_tools, until(CHECK_SHARE), final=True, deliverable=dpaths)
   for _ in range(MAX_FIX_ROUNDS):
     if not time_for(until(CHECK_SHARE / 2)):
       break
@@ -563,7 +622,7 @@ async def solve(session):
         ),
     })
     summary = (
-        await agent(session, work, worker_tools, WRAP_UP_SEC, final=True)
+        await agent(session, work, worker_tools, WRAP_UP_SEC, final=True, deliverable=dpaths)
         or summary
     )
   return summary or session.final_message
