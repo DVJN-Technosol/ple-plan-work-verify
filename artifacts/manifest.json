@@ -1,17 +1,17 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-28T06:27:55Z",
+  "created": "2026-12-28T08:05:19Z",
   "harness": {
     "name": "ple-pvv",
     "model_api": "google-cloud/claude-opus-5-5",
-    "tree": "6c6cf750054d780af93c4514350d8a3e02ca0b04079f5b1d4d1d6d968343a654",
+    "tree": "668dac54e19702edc5b462802f324f005953990c5a31d9585881eeb20d051bce",
     "files": {
-      ".gitignore": "100644 932f66c2198ba3e664ea764a15553364e5be611b",
+      ".gitignore": "100644 ea0f75f350c5c3b840626c8cb287f93653e39056",
       "LICENSE": "100644 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
       "NOTES-milestone1.md": "100644 83dc84c99bdaad1cc585065d603a1d676c8e4969",
       "README.md": "100644 edc7fa1b57a8bb071f190ccf204d509ddbac9bc4",
-      "harness.py": "100644 c513b3d96b18a111b860e74126932c8df461a304",
+      "harness.py": "100644 d99b52f7d2a9c10594ea8417b9b8bc8963cd1d4c",
       "local.env.example": "100644 8d44bd98534956cd033d9f16400f6145fea2892a",
       "requirements.txt": "100644 baf227bf54efc10dd759e1e4abeef0cd648d9cea",
       "scripts/hf_backup.py": "100644 c4f386fd4899f4c24b68cc60a6750b0cadc8ada9",
@@ -20,8 +20,8 @@
       "submission.yaml.bak": "100644 df4ba81614633a977e801f6d821cf9505f07d44e",
       "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40"
     },
-    "commit": "8eb7fea9734ddc92898365d1d0011c4befe97b9b",
-    "dirty": true
+    "commit": "4c22aba50956fa7e4c9e9b512745fcab0f8cc0ef",
+    "dirty": false
   },
   "tasks": {
     "wind-diaphragm-shear": {
@@ -39,16 +39,16 @@
       "skipped": []
     },
     "lv-cable-sizing": {
-      "run": "ple-pvv-20261228-044224",
-      "trial": "lv-cable-sizing__Ynob7wn",
+      "run": "lvcable-improved",
+      "trial": "lv-cable-sizing__53PDkrr",
       "ended": "ok",
-      "reward": 0.894915,
-      "tree": "6c6cf750054d780af93c4514350d8a3e02ca0b04079f5b1d4d1d6d968343a654",
+      "reward": 0.879345,
+      "tree": "668dac54e19702edc5b462802f324f005953990c5a31d9585881eeb20d051bce",
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
-        "filesystem/electrical__lv_cable_sizing__blind/output/submission.zip": "50adbcec700d9a734e130d8cad37905860416127"
+        "filesystem/electrical__lv_cable_sizing__blind/output/submission.zip": "694d4282eda78f29ef3064f54d9982357b531457"
       },
-      "final_message": "929746ef17d834fe4ef3d06e4b95b0976eeb301d",
+      "final_message": "d13e4d168421cdc37db0b31709236463452d004e",
       "deleted": [],
       "skipped": []
     }
