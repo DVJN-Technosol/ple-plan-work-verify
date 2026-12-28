@@ -81,6 +81,13 @@ EVICTED_STUB = (
 MAX_NUDGES = 3
 # lower it for a small context window
 MAX_OUTPUT_TOKENS = int(os.environ.get("MAX_OUTPUT_TOKENS", "32000"))
+# Hard per-task dollar cap (0 = disabled). Prices are USD per 1M tokens.
+COST_CEIL = float(os.environ.get("COST_CEIL_USD", "0") or 0)
+PRICE_IN = float(os.environ.get("PRICE_IN_PM", "0") or 0)
+PRICE_CACHE = float(os.environ.get("PRICE_CACHE_PM", "0") or 0)
+PRICE_OUT = float(os.environ.get("PRICE_OUT_PM", "0") or 0)
+# Hard per-task billed-input token cap for equal-compute A/B probes (0 = off).
+TOKEN_CEIL = int(float(os.environ.get("TOKEN_CEIL_M", "0") or 0) * 1_000_000)
 # Claude caches a prompt prefix only when marked with cache_control. Each call
 # marks the system prompt and the latest message (using 2 of Claude's 4 cache
 # breakpoints) so each turn reads the prior conversation from cache. Other
@@ -493,7 +500,7 @@ async def agent(session, messages, tools, until, final=False, deliverable=None):
     if evicted:
       await session.log(f"context: evicted {evicted} old tool result(s) to stubs")
     left = session.time_left()  # None when the task has no time limit
-    wrap_up = left is not None and left < until
+    wrap_up = (left is not None and left < until) or getattr(session, "budget_stop", False)
     if wrap_up and messages[-1:] != [WRAP_UP]:  # asked once, also on a retry
       messages.append(dict(WRAP_UP))
     if left is None:
@@ -531,6 +538,25 @@ async def agent(session, messages, tools, until, final=False, deliverable=None):
           reply.usage.completion_tokens,
           getattr(details, "cached_tokens", 0) or 0,
       )
+      if TOKEN_CEIL:
+        session.cum_prompt = getattr(session, "cum_prompt", 0) + reply.usage.prompt_tokens
+        if session.cum_prompt >= TOKEN_CEIL:
+          session.budget_stop = True
+          await session.log(
+              f"token cap: {session.cum_prompt/1e6:.1f}M >= {TOKEN_CEIL/1e6:.1f}M -> wrap up"
+          )
+      if COST_CEIL:
+        c = getattr(details, "cached_tokens", 0) or 0
+        fresh = reply.usage.prompt_tokens - c
+        session.spend = getattr(session, "spend", 0.0) + (
+            fresh * PRICE_IN + c * PRICE_CACHE
+            + reply.usage.completion_tokens * PRICE_OUT
+        ) / 1e6
+        if session.spend >= COST_CEIL:
+          session.budget_stop = True
+          await session.log(
+              f"cost cap: ~${session.spend:.2f} >= ${COST_CEIL:.2f} -> wrap up"
+          )
     message, cut = (
         reply.choices[0].message,
         reply.choices[0].finish_reason == "length",
