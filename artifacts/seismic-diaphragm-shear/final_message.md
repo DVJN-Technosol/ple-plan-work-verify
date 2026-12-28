@@ -1,0 +1,1 @@
+Complete package saved and re-opened cleanly. Now I'll build a fast evaluator so I can search for a cheaper design that still passes, and check it matches the reference implementation exactly.
